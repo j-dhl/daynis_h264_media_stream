@@ -1,16 +1,4 @@
 include: package:flutter_lints/flutter.yaml
 
-analyzer:
-  exclude:
-    - build/**
-  language:
-    strict-casts: true
-    strict-raw-types: true
-
-linter:
-  rules:
-    - public_member_api_docs
-    - prefer_final_locals
-    - prefer_single_quotes
-    - unawaited_futures
-    - always_declare_return_types
+# Additional information about this file can be found at
+# https://dart.dev/guides/language/analysis-options

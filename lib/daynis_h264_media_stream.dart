@@ -1,20 +1,70 @@
-/// Live H.264 video streaming for Flutter web.
-///
-/// Plays H.264 Annex-B video delivered over HTTP — either
-/// `multipart/x-mixed-replace` (one or more NAL units per part, as served by
-/// embedded cameras) or a raw byte stream — using WebCodecs or Media Source
-/// Extensions. Demuxing, H.264 parsing and MP4 muxing are written in Dart,
-/// so no JavaScript library is needed.
-///
-/// Start with [H264StreamController] and [H264StreamView]. The parsing
-/// building blocks ([H264StreamParser], [MultipartDemuxer], [Fmp4Muxer],
-/// [SpsInfo]) are pure Dart and usable on any platform; [connectMultipart]
-/// reads companion multipart streams such as JSON telemetry.
-library;
+@JS()
+library daynis_h264_media_stream;
 
-export 'codec.dart';
-export 'src/player/h264_stream_controller.dart' show H264StreamController;
-export 'src/player/h264_stream_options.dart'
-    show H264Backend, H264StreamOptions, H264StreamState, H264StreamStats;
-export 'src/player/h264_stream_view.dart'
-    show H264StreamView, H264StreamWidgetBuilder;
+import 'dart:html';
+import 'dart:typed_data'; // For Uint8List and ByteBuffer
+import 'package:js/js.dart';
+
+// Define JMuxerOptions to pass as options to the JMuxer object
+@JS()
+@anonymous
+class JMuxerOptions {
+  external factory JMuxerOptions({
+    required String node,
+    required String mode,
+    required int fps,
+    required int flushingTime,
+  });
+}
+
+// Define JMuxerFeedData to pass video chunks
+@JS()
+@anonymous
+class JMuxerFeedData {
+  external factory JMuxerFeedData({required Uint8List video});
+}
+
+// External JMuxer class to use in Dart code
+@JS('JMuxer')
+class JMuxer {
+  external JMuxer(JMuxerOptions options);
+  external void feed(JMuxerFeedData data);
+}
+
+// Function to initialize the H264 stream in the video player
+void initializeH264Stream(String streamUrl) {
+  final videoElement = VideoElement()
+    ..id = 'videoPlayer'
+    ..controls = true
+    ..autoplay = true;
+
+  // Append the video element to the body
+  document.body?.append(videoElement);
+
+  // Initialize JMuxer with options
+  final jmuxer = JMuxer(JMuxerOptions(
+    node: '#videoPlayer',
+    mode: 'video',
+    fps: 30,
+    flushingTime: 100,
+  ));
+
+  _fetchAndStreamH264(jmuxer, streamUrl);
+}
+
+// Function to fetch and stream raw H264 data
+void _fetchAndStreamH264(JMuxer jmuxer, String streamUrl) async {
+  try {
+    final response = await HttpRequest.request(
+      streamUrl,
+      method: 'GET',
+      responseType: 'arraybuffer',
+    );
+
+    // Convert the response into Uint8List to be fed into JMuxer
+    final reader = (response.response as ByteBuffer).asUint8List();
+    jmuxer.feed(JMuxerFeedData(video: reader));
+  } catch (error) {
+    print('Error fetching video frames: $error');
+  }
+}
